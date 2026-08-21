@@ -1,0 +1,693 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Direction Dash 🧭</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    min-height: 100vh;
+    padding: 20px;
+    font-family: Arial, sans-serif;
+    background: linear-gradient(135deg, #102b3f, #176b87);
+    color: white;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+.game {
+    width: min(700px, 100%);
+    text-align: center;
+    background: rgba(255,255,255,0.08);
+    padding: 28px;
+    border-radius: 25px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.35);
+}
+
+h1 {
+    margin: 0 0 5px;
+    font-size: 40px;
+}
+
+.subtitle {
+    opacity: 0.8;
+    margin-bottom: 20px;
+}
+
+.stats {
+    display: flex;
+    justify-content: space-around;
+    gap: 10px;
+    margin: 15px 0;
+}
+
+.stat {
+    background: rgba(255,255,255,0.1);
+    padding: 10px 15px;
+    border-radius: 14px;
+    min-width: 100px;
+}
+
+.stat b {
+    display: block;
+    font-size: 22px;
+    margin-top: 4px;
+}
+
+#message {
+    min-height: 30px;
+    font-weight: bold;
+    margin: 15px;
+}
+
+#directions {
+    font-size: 40px;
+    letter-spacing: 8px;
+    min-height: 70px;
+    margin: 25px auto;
+}
+
+#question {
+    font-size: 21px;
+    margin: 15px;
+}
+
+#answers {
+    display: grid;
+    grid-template-columns: repeat(2, 120px);
+    justify-content: center;
+    gap: 12px;
+    margin: 20px auto;
+}
+
+.answer {
+    width: 120px;
+    height: 80px;
+    border: none;
+    border-radius: 15px;
+    background: #397f96;
+    color: white;
+    font-size: 36px;
+    cursor: pointer;
+    transition: transform 0.12s;
+}
+
+.answer:hover {
+    transform: scale(1.06);
+}
+
+#timer {
+    font-size: 18px;
+    font-weight: bold;
+    margin: 10px;
+}
+
+#start {
+    border: none;
+    border-radius: 12px;
+    padding: 13px 25px;
+    font-size: 17px;
+    font-weight: bold;
+    cursor: pointer;
+    background: white;
+    color: #171b38;
+}
+
+button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.info {
+    font-size: 13px;
+    opacity: 0.65;
+    margin-top: 15px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="game">
+
+    <h1>🧭 Direction Dash</h1>
+
+    <div class="subtitle">
+        Follow the directions and find the final position!
+    </div>
+
+    <div class="stats">
+
+        <div class="stat">
+            Round
+            <b id="round">0/10</b>
+        </div>
+
+        <div class="stat">
+            Score
+            <b id="score">0</b>
+        </div>
+
+        <div class="stat">
+            Lives
+            <b id="lives">❤️❤️❤️</b>
+        </div>
+
+    </div>
+
+    <div id="message">
+        Press Start to begin!
+    </div>
+
+    <div id="timer">
+        Time: 15
+    </div>
+
+    <div id="directions">
+        🧭
+    </div>
+
+    <div id="question">
+        Follow the arrows. Where do you finish?
+    </div>
+
+    <div id="answers"></div>
+
+    <button id="start">
+        Start Game
+    </button>
+
+    <div class="info">
+        This game focuses on spatial awareness and mental navigation.
+    </div>
+
+</div>
+
+<script>
+
+const directionsDisplay =
+    document.getElementById("directions");
+
+const questionDisplay =
+    document.getElementById("question");
+
+const answersDisplay =
+    document.getElementById("answers");
+
+const message =
+    document.getElementById("message");
+
+const roundDisplay =
+    document.getElementById("round");
+
+const scoreDisplay =
+    document.getElementById("score");
+
+const livesDisplay =
+    document.getElementById("lives");
+
+const timerDisplay =
+    document.getElementById("timer");
+
+const startButton =
+    document.getElementById("start");
+
+
+let round = 0;
+let score = 0;
+let lives = 3;
+
+let playing = false;
+let correctAnswer = "";
+
+let timeLeft = 15;
+let timer = null;
+
+
+/* =========================
+   DIRECTIONS
+========================= */
+
+const moves = [
+    {
+        arrow: "⬆️",
+        x: 0,
+        y: 1
+    },
+    {
+        arrow: "➡️",
+        x: 1,
+        y: 0
+    },
+    {
+        arrow: "⬇️",
+        x: 0,
+        y: -1
+    },
+    {
+        arrow: "⬅️",
+        x: -1,
+        y: 0
+    }
+];
+
+
+/* =========================
+   START GAME
+========================= */
+
+function startGame() {
+
+    clearInterval(timer);
+
+    round = 1;
+    score = 0;
+    lives = 3;
+
+    scoreDisplay.textContent = "0";
+    livesDisplay.textContent = "❤️❤️❤️";
+    roundDisplay.textContent = "1/10";
+
+    startButton.disabled = true;
+    startButton.textContent = "Playing...";
+
+    message.textContent =
+        "🧭 Follow the directions!";
+
+    createRound();
+}
+
+
+/* =========================
+   CREATE ROUND
+========================= */
+
+function createRound() {
+
+    clearInterval(timer);
+
+    playing = true;
+
+    answersDisplay.innerHTML = "";
+
+
+    /*
+       Number of moves increases
+       with the level.
+    */
+
+    let moveCount =
+        3 + Math.floor((round - 1) / 2);
+
+
+    moveCount =
+        Math.min(moveCount, 8);
+
+
+    let x = 0;
+    let y = 0;
+
+    let sequence = [];
+
+
+    for (let i = 0; i < moveCount; i++) {
+
+        const move =
+            moves[
+                Math.floor(
+                    Math.random() * moves.length
+                )
+            ];
+
+        sequence.push(move.arrow);
+
+        x += move.x;
+        y += move.y;
+    }
+
+
+    /*
+       Turn the final position
+       into a direction.
+    */
+
+    let answer;
+
+
+    if (x === 0 && y === 0) {
+        answer = "HERE";
+    }
+
+    else if (x === 0 && y > 0) {
+        answer = "⬆️";
+    }
+
+    else if (x === 0 && y < 0) {
+        answer = "⬇️";
+    }
+
+    else if (x > 0 && y === 0) {
+        answer = "➡️";
+    }
+
+    else if (x < 0 && y === 0) {
+        answer = "⬅️";
+    }
+
+    else if (x > 0 && y > 0) {
+        answer = "↗️";
+    }
+
+    else if (x < 0 && y > 0) {
+        answer = "↖️";
+    }
+
+    else if (x > 0 && y < 0) {
+        answer = "↘️";
+    }
+
+    else {
+        answer = "↙️";
+    }
+
+
+    correctAnswer = answer;
+
+
+    directionsDisplay.textContent =
+        sequence.join(" ");
+
+
+    questionDisplay.textContent =
+        "Where do you finish?";
+
+
+    message.textContent =
+        "🧠 Work out the final direction!";
+
+
+    /*
+       Create possible answers.
+    */
+
+    let options = [
+        "⬆️",
+        "➡️",
+        "⬇️",
+        "⬅️",
+        "↗️",
+        "↖️",
+        "↘️",
+        "↙️",
+        "HERE"
+    ];
+
+
+    /*
+       Shuffle and choose 4.
+    */
+
+    options =
+        options.sort(
+            () => Math.random() - 0.5
+        );
+
+
+    if (!options.includes(correctAnswer)) {
+        options[0] = correctAnswer;
+    }
+
+
+    options =
+        options.slice(0, 4);
+
+
+    /*
+       Shuffle again.
+    */
+
+    options =
+        options.sort(
+            () => Math.random() - 0.5
+        );
+
+
+    options.forEach(function(option) {
+
+        const button =
+            document.createElement("button");
+
+        button.className =
+            "answer";
+
+        button.textContent =
+            option;
+
+        button.onclick =
+            function() {
+                checkAnswer(option);
+            };
+
+        answersDisplay.appendChild(button);
+    });
+
+
+    /*
+       Timer gets shorter.
+    */
+
+    timeLeft =
+        Math.max(
+            6,
+            15 - Math.floor((round - 1) / 2)
+        );
+
+
+    timerDisplay.textContent =
+        "Time: " + timeLeft;
+
+    startTimer();
+}
+
+
+/* =========================
+   CHECK ANSWER
+========================= */
+
+function checkAnswer(answer) {
+
+    if (!playing) {
+        return;
+    }
+
+    playing = false;
+
+    clearInterval(timer);
+
+
+    if (answer === correctAnswer) {
+
+        const points =
+            100 +
+            round * 25 +
+            timeLeft * 5;
+
+        score += points;
+
+        scoreDisplay.textContent =
+            score;
+
+        message.textContent =
+            "🎉 Correct! +" +
+            points +
+            " points";
+
+
+        if (round >= 10) {
+
+            setTimeout(
+                finishGame,
+                900
+            );
+
+        } else {
+
+            setTimeout(
+                nextRound,
+                900
+            );
+        }
+
+    } else {
+
+        loseLife();
+    }
+}
+
+
+/* =========================
+   LOSE LIFE
+========================= */
+
+function loseLife() {
+
+    lives--;
+
+    livesDisplay.textContent =
+        "❤️".repeat(lives) +
+        "🖤".repeat(3 - lives);
+
+
+    if (lives <= 0) {
+
+        message.textContent =
+            "💥 Game over!";
+
+        setTimeout(
+            finishGame,
+            900
+        );
+
+    } else {
+
+        message.textContent =
+            "❌ Not quite! Try the next one.";
+
+        setTimeout(
+            nextRound,
+            900
+        );
+    }
+}
+
+
+/* =========================
+   TIMER
+========================= */
+
+function startTimer() {
+
+    clearInterval(timer);
+
+    timer =
+        setInterval(function() {
+
+            if (!playing) {
+
+                clearInterval(timer);
+
+                return;
+            }
+
+
+            timeLeft--;
+
+            timerDisplay.textContent =
+                "Time: " + timeLeft;
+
+
+            if (timeLeft <= 0) {
+
+                clearInterval(timer);
+
+                playing = false;
+
+                lives--;
+
+                livesDisplay.textContent =
+                    "❤️".repeat(lives) +
+                    "🖤".repeat(3 - lives);
+
+
+                if (lives <= 0) {
+
+                    message.textContent =
+                        "⏰ Time's up! Game over!";
+
+                    setTimeout(
+                        finishGame,
+                        900
+                    );
+
+                } else {
+
+                    message.textContent =
+                        "⏰ Time's up!";
+
+                    setTimeout(
+                        nextRound,
+                        900
+                    );
+                }
+            }
+
+        }, 1000);
+}
+
+
+/* =========================
+   NEXT ROUND
+========================= */
+
+function nextRound() {
+
+    round++;
+
+    roundDisplay.textContent =
+        round + "/10";
+
+    createRound();
+}
+
+
+/* =========================
+   FINISH GAME
+========================= */
+
+function finishGame() {
+
+    playing = false;
+
+    clearInterval(timer);
+
+    directionsDisplay.textContent =
+        "🏆";
+
+    questionDisplay.textContent =
+        "";
+
+    answersDisplay.innerHTML =
+        "";
+
+    timerDisplay.textContent =
+        "";
+
+    message.textContent =
+        "Game complete! Final score: " +
+        score;
+
+    startButton.disabled = false;
+
+    startButton.textContent =
+        "Play Again";
+}
+
+
+/* =========================
+   START BUTTON
+========================= */
+
+startButton.onclick =
+    startGame;
+
+</script>
+
+</body>
+</html>
