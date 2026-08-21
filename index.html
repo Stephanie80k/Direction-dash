@@ -68,10 +68,13 @@ h1 {
 }
 
 #directions {
-    font-size: 40px;
-    letter-spacing: 8px;
-    min-height: 70px;
-    margin: 25px auto;
+    font-size: 38px;
+    line-height: 1.8;
+    min-height: 80px;
+    margin: 20px auto;
+    padding: 15px;
+    background: rgba(255,255,255,0.06);
+    border-radius: 18px;
 }
 
 #question {
@@ -81,26 +84,30 @@ h1 {
 
 #answers {
     display: grid;
-    grid-template-columns: repeat(2, 120px);
+    grid-template-columns: repeat(2, 130px);
     justify-content: center;
     gap: 12px;
     margin: 20px auto;
 }
 
 .answer {
-    width: 120px;
-    height: 80px;
+    width: 130px;
+    height: 75px;
     border: none;
     border-radius: 15px;
     background: #397f96;
     color: white;
-    font-size: 36px;
+    font-size: 32px;
     cursor: pointer;
     transition: transform 0.12s;
 }
 
 .answer:hover {
     transform: scale(1.06);
+}
+
+.answer.here {
+    font-size: 18px;
 }
 
 #timer {
@@ -190,6 +197,7 @@ button:disabled {
 
 </div>
 
+
 <script>
 
 const directionsDisplay =
@@ -232,7 +240,7 @@ let timer = null;
 
 
 /* =========================
-   DIRECTIONS
+   MOVEMENT DATA
 ========================= */
 
 const moves = [
@@ -241,21 +249,41 @@ const moves = [
         x: 0,
         y: 1
     },
+
     {
         arrow: "➡️",
         x: 1,
         y: 0
     },
+
     {
         arrow: "⬇️",
         x: 0,
         y: -1
     },
+
     {
         arrow: "⬅️",
         x: -1,
         y: 0
     }
+];
+
+
+/* =========================
+   ALL POSSIBLE ANSWERS
+========================= */
+
+const allAnswers = [
+    "⬆️",
+    "➡️",
+    "⬇️",
+    "⬅️",
+    "↗️",
+    "↖️",
+    "↘️",
+    "↙️",
+    "HERE"
 ];
 
 
@@ -272,11 +300,17 @@ function startGame() {
     lives = 3;
 
     scoreDisplay.textContent = "0";
-    livesDisplay.textContent = "❤️❤️❤️";
-    roundDisplay.textContent = "1/10";
+
+    livesDisplay.textContent =
+        "❤️❤️❤️";
+
+    roundDisplay.textContent =
+        "1/10";
 
     startButton.disabled = true;
-    startButton.textContent = "Playing...";
+
+    startButton.textContent =
+        "Playing...";
 
     message.textContent =
         "🧭 Follow the directions!";
@@ -299,16 +333,15 @@ function createRound() {
 
 
     /*
-       Number of moves increases
-       with the level.
+       The number of moves increases
+       as the player progresses.
     */
 
-    let moveCount =
-        3 + Math.floor((round - 1) / 2);
-
-
-    moveCount =
-        Math.min(moveCount, 8);
+    const moveCount =
+        Math.min(
+            3 + Math.floor((round - 1) / 2),
+            8
+        );
 
 
     let x = 0;
@@ -316,6 +349,10 @@ function createRound() {
 
     let sequence = [];
 
+
+    /*
+       Create the movement sequence.
+    */
 
     for (let i = 0; i < moveCount; i++) {
 
@@ -334,51 +371,11 @@ function createRound() {
 
 
     /*
-       Turn the final position
-       into a direction.
+       Work out the final direction.
     */
 
-    let answer;
-
-
-    if (x === 0 && y === 0) {
-        answer = "HERE";
-    }
-
-    else if (x === 0 && y > 0) {
-        answer = "⬆️";
-    }
-
-    else if (x === 0 && y < 0) {
-        answer = "⬇️";
-    }
-
-    else if (x > 0 && y === 0) {
-        answer = "➡️";
-    }
-
-    else if (x < 0 && y === 0) {
-        answer = "⬅️";
-    }
-
-    else if (x > 0 && y > 0) {
-        answer = "↗️";
-    }
-
-    else if (x < 0 && y > 0) {
-        answer = "↖️";
-    }
-
-    else if (x > 0 && y < 0) {
-        answer = "↘️";
-    }
-
-    else {
-        answer = "↙️";
-    }
-
-
-    correctAnswer = answer;
+    correctAnswer =
+        getDirection(x, y);
 
 
     directionsDisplay.textContent =
@@ -390,28 +387,41 @@ function createRound() {
 
 
     message.textContent =
-        "🧠 Work out the final direction!";
+        "🧠 Work out the final position!";
 
 
     /*
-       Create possible answers.
+       IMPORTANT FIX:
+       Start with the correct answer.
+       Then add three different wrong
+       answers.
     */
 
-    let options = [
-        "⬆️",
-        "➡️",
-        "⬇️",
-        "⬅️",
-        "↗️",
-        "↖️",
-        "↘️",
-        "↙️",
-        "HERE"
-    ];
+    let options = [correctAnswer];
+
+
+    let wrongAnswers =
+        allAnswers.filter(
+            answer =>
+                answer !== correctAnswer
+        );
+
+
+    wrongAnswers =
+        wrongAnswers.sort(
+            () => Math.random() - 0.5
+        );
+
+
+    options.push(
+        wrongAnswers[0],
+        wrongAnswers[1],
+        wrongAnswers[2]
+    );
 
 
     /*
-       Shuffle and choose 4.
+       Shuffle the four answers.
     */
 
     options =
@@ -420,32 +430,20 @@ function createRound() {
         );
 
 
-    if (!options.includes(correctAnswer)) {
-        options[0] = correctAnswer;
-    }
-
-
-    options =
-        options.slice(0, 4);
-
-
     /*
-       Shuffle again.
+       Create buttons.
     */
-
-    options =
-        options.sort(
-            () => Math.random() - 0.5
-        );
-
 
     options.forEach(function(option) {
 
         const button =
             document.createElement("button");
 
-        button.className =
-            "answer";
+        button.className = "answer";
+
+        if (option === "HERE") {
+            button.classList.add("here");
+        }
 
         button.textContent =
             option;
@@ -460,20 +458,61 @@ function createRound() {
 
 
     /*
-       Timer gets shorter.
+       Timer.
     */
 
     timeLeft =
         Math.max(
-            6,
+            7,
             15 - Math.floor((round - 1) / 2)
         );
-
 
     timerDisplay.textContent =
         "Time: " + timeLeft;
 
     startTimer();
+}
+
+
+/* =========================
+   FIND FINAL DIRECTION
+========================= */
+
+function getDirection(x, y) {
+
+    if (x === 0 && y === 0) {
+        return "HERE";
+    }
+
+    if (x === 0 && y > 0) {
+        return "⬆️";
+    }
+
+    if (x === 0 && y < 0) {
+        return "⬇️";
+    }
+
+    if (x > 0 && y === 0) {
+        return "➡️";
+    }
+
+    if (x < 0 && y === 0) {
+        return "⬅️";
+    }
+
+    if (x > 0 && y > 0) {
+        return "↗️";
+    }
+
+    if (x < 0 && y > 0) {
+        return "↖️";
+    }
+
+    if (x > 0 && y < 0) {
+        return "↘️";
+    }
+
+    return "↙️";
 }
 
 
@@ -510,7 +549,7 @@ function checkAnswer(answer) {
             " points";
 
 
-        if (round >= 10) {
+        if (round === 10) {
 
             setTimeout(
                 finishGame,
@@ -580,12 +619,9 @@ function startTimer() {
         setInterval(function() {
 
             if (!playing) {
-
                 clearInterval(timer);
-
                 return;
             }
-
 
             timeLeft--;
 
